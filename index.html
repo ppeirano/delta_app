@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ratio Write Analyzer</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="app-header">
+    <h1>Ratio Write Analyzer</h1>
+    <span class="tag">Options</span>
+    <div class="header-spacer"></div>
+    <button class="btn-config" id="btnConfig" title="Configuracion">&#9881;</button>
+</header>
+
+<div class="app-layout">
+    <!-- Sidebar: Formulario -->
+    <aside class="sidebar">
+        <form id="analysisForm">
+            <div class="form-section-title">Activo</div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="ticker">Ticker</label>
+                    <input type="text" id="ticker" placeholder="GGAL" required>
+                </div>
+                <div class="form-group">
+                    <label for="mercado">Mercado</label>
+                    <select id="mercado">
+                        <option value="bCBA">BCBA</option>
+                        <option value="nYSE">NYSE</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-section-title">Posicion</div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="cantAcciones">Acciones</label>
+                    <input type="number" id="cantAcciones" placeholder="100" min="1" required>
+                </div>
+                <div class="form-group">
+                    <label for="cantCalls">Calls vendidos</label>
+                    <input type="number" id="cantCalls" placeholder="2" min="1" required>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="strike">Strike</label>
+                    <input type="number" id="strike" placeholder="5000" step="any" min="0.01" required>
+                </div>
+                <div class="form-group">
+                    <label for="primaPorLote">Prima / lote</label>
+                    <input type="number" id="primaPorLote" placeholder="15000" step="any" min="0" required>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="diasVencimiento">Dias al vencimiento</label>
+                <input type="number" id="diasVencimiento" placeholder="30" min="1" max="730" required>
+            </div>
+
+            <button type="submit" class="btn-analyze" id="btnAnalizar">Analizar</button>
+        </form>
+    </aside>
+
+    <!-- Dashboard -->
+    <main class="dashboard hidden" id="dashboard">
+        <!-- Metric Cards -->
+        <div class="metrics-grid" id="metricsGrid">
+            <div class="metric-card">
+                <div class="label">Precio Actual</div>
+                <div class="value blue" id="metPrecio">-</div>
+            </div>
+            <div class="metric-card">
+                <div class="label">Vol. Historica Anual</div>
+                <div class="value yellow" id="metVol">-</div>
+            </div>
+            <div class="metric-card">
+                <div class="label">P(Supera Strike)</div>
+                <div class="value red" id="metProb">-</div>
+            </div>
+            <div class="metric-card">
+                <div class="label">Max. Ganancia</div>
+                <div class="value green" id="metMaxGan">-</div>
+            </div>
+            <div class="metric-card">
+                <div class="label">Breakeven Superior</div>
+                <div class="value red" id="metBreakeven">-</div>
+            </div>
+            <div class="metric-card">
+                <div class="label">Prima Total Cobrada</div>
+                <div class="value green" id="metPrima">-</div>
+            </div>
+        </div>
+
+        <!-- Charts -->
+        <div class="charts-grid">
+            <div class="chart-container">
+                <h3>P&L de la Posicion</h3>
+                <canvas id="chartPnL"></canvas>
+            </div>
+            <div class="chart-container">
+                <h3>Distribucion de Precio al Vencimiento</h3>
+                <canvas id="chartDist"></canvas>
+            </div>
+        </div>
+
+        <!-- Percentiles -->
+        <div class="percentiles-table">
+            <h3>Percentiles de Precio al Vencimiento</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>P5</th><th>P10</th><th>P25</th><th>P50</th><th>P75</th><th>P90</th><th>P95</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr id="percentilesRow">
+                        <td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+
+    <!-- Placeholder cuando no hay datos -->
+    <div class="placeholder-message" id="placeholder">
+        Completa el formulario y presiona Analizar
+    </div>
+</div>
+
+<!-- Loading overlay -->
+<div class="loading-overlay hidden" id="loading">
+    <div class="spinner"></div>
+</div>
+
+<!-- Error toast -->
+<div class="error-toast hidden" id="errorToast"></div>
+
+<!-- Config Modal -->
+<div class="modal-overlay hidden" id="configModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h2>Configuracion</h2>
+            <button class="modal-close" id="btnCloseModal">&times;</button>
+        </div>
+        <div class="modal-body">
+            <!-- IOL Section -->
+            <div class="config-section">
+                <div class="config-section-header">
+                    <h3>API Invertir Online</h3>
+                    <span class="status-badge" id="iolStatus"></span>
+                </div>
+                <div class="form-group">
+                    <label for="iolUsername">Usuario</label>
+                    <input type="text" id="iolUsername" placeholder="Tu usuario de IOL">
+                </div>
+                <div class="form-group">
+                    <label for="iolPassword">Contrasena</label>
+                    <input type="password" id="iolPassword" placeholder="Tu contrasena de IOL">
+                </div>
+                <button class="btn-save" id="btnSaveIOL">Guardar y testear</button>
+            </div>
+
+            <!-- DB Section -->
+            <div class="config-section">
+                <div class="config-section-header">
+                    <h3>Base de Datos MySQL</h3>
+                    <span class="status-badge" id="dbStatus"></span>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="dbHost">Host</label>
+                        <input type="text" id="dbHost" value="localhost">
+                    </div>
+                    <div class="form-group" style="max-width:100px">
+                        <label for="dbPort">Puerto</label>
+                        <input type="number" id="dbPort" value="3306">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="dbDatabase">Base de datos</label>
+                    <input type="text" id="dbDatabase" placeholder="delta_str">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="dbUsername">Usuario</label>
+                        <input type="text" id="dbUsername" value="root">
+                    </div>
+                    <div class="form-group">
+                        <label for="dbPassword">Contrasena</label>
+                        <input type="password" id="dbPassword" placeholder="(vacio)">
+                    </div>
+                </div>
+                <button class="btn-save" id="btnSaveDB">Guardar y testear</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script src="app.js"></script>
+
+</body>
+</html>
